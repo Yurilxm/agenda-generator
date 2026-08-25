@@ -1,5 +1,5 @@
 """
-Testes para as funções de mapeamento de grade e fonte do pdf_overlay.
+Testes para as funções de mapeamento de grade, fonte e paginação do pdf_overlay.
 """
 
 import sys
@@ -17,6 +17,9 @@ from pdf_overlay import (
     calcular_linha,
     carregar_layout,
     registrar_fonte_customizada,
+    calcular_pagina_slot,
+    calcular_total_paginas,
+    calcular_ponto_desenho,
 )
 
 
@@ -42,33 +45,28 @@ def test_coluna_monday(dia_semana_indice, esperado_monday, esperado_sunday):
 
 
 # ---------------------------------------------------------------
-# Testes de cálculo de linha (variando o dia de início do mês)
+# Testes de cálculo de linha
 # ---------------------------------------------------------------
 
 @pytest.mark.parametrize("primeira_coluna", range(7))
 def test_linha_primeira_semana_para_todas_as_colunas(primeira_coluna):
-    # O dia 1 sempre fica na linha 0
     assert calcular_linha(1, primeira_coluna) == 0
-    # Dia (7 - primeira_coluna) é o último dia da primeira semana
     ultimo_dia_primeira_semana = 7 - primeira_coluna
     assert calcular_linha(ultimo_dia_primeira_semana, primeira_coluna) == 0
-    # Dia seguinte inicia a segunda semana
     assert calcular_linha(ultimo_dia_primeira_semana + 1, primeira_coluna) == 1
 
 
 # ---------------------------------------------------------------
-# Teste de carregamento de layout com conversão de unidades
+# Testes de layout
 # ---------------------------------------------------------------
 
 def test_carregar_layout_valido(tmp_path: Path):
     layout_data = {
         "week_start": "sunday",
-        "grid": [
-            [{"x": 50, "y": 632} for _ in range(7)] for _ in range(6)
-        ],
+        "grid": [[{"x": 50, "y": 632} for _ in range(7)] for _ in range(6)],
         "font": "Helvetica",
         "font_size": 12,
-        "text_color": [0, 0, 0]
+        "text_color": [0, 0, 0],
     }
     layout_file = tmp_path / "layout.json"
     layout_file.write_text(json.dumps(layout_data), encoding="utf-8")
@@ -76,6 +74,7 @@ def test_carregar_layout_valido(tmp_path: Path):
     layout = carregar_layout(layout_file)
     assert layout["week_start"] == "sunday"
     assert len(layout["grid"]) == 6
+    assert layout["months_per_page"] == 1
 
 
 def test_carregar_layout_invalido_grade_curta(tmp_path: Path):
@@ -90,8 +89,31 @@ def test_carregar_layout_invalido_grade_curta(tmp_path: Path):
         carregar_layout(layout_file)
 
 
+def test_carregar_layout_com_multiplos_slots(tmp_path: Path):
+    layout_data = {
+        "week_start": "sunday",
+        "months_per_page": 12,
+        "unidade": "pt",
+        "origem": "inferior_esquerda",
+        "slots": [
+            {
+                "offset_x": 0,
+                "offset_y": 0,
+                "grid": [[{"x": 10, "y": 20} for _ in range(7)] for _ in range(6)],
+            }
+            for _ in range(12)
+        ],
+    }
+    layout_file = tmp_path / "layout_calendario.json"
+    layout_file.write_text(json.dumps(layout_data), encoding="utf-8")
+
+    layout = carregar_layout(layout_file)
+    assert layout["months_per_page"] == 12
+    assert len(layout["slots"]) == 12
+
+
 # ---------------------------------------------------------------
-# Testes para fonte customizada
+# Testes de fonte customizada
 # ---------------------------------------------------------------
 
 def test_registrar_fonte_customizada_arquivo_inexistente(tmp_path: Path):
@@ -116,3 +138,40 @@ def test_registrar_fonte_customizada_sucesso(mock_ttf, mock_register, tmp_path: 
     assert nome == "CustomFont"
     mock_ttf.assert_called_once_with("CustomFont", str(fonte_valida))
     mock_register.assert_called_once()
+
+
+# ---------------------------------------------------------------
+# Testes de paginação (Frente C)
+# ---------------------------------------------------------------
+
+def test_calcular_pagina_slot_agenda():
+    assert calcular_pagina_slot(1, 1) == (0, 0)
+    assert calcular_pagina_slot(12, 1) == (11, 0)
+
+
+def test_calcular_pagina_slot_calendario_anual():
+    assert calcular_pagina_slot(1, 12) == (0, 0)
+    assert calcular_pagina_slot(12, 12) == (0, 11)
+
+
+def test_calcular_pagina_slot_2_por_pagina():
+    assert calcular_pagina_slot(1, 2) == (0, 0)
+    assert calcular_pagina_slot(2, 2) == (0, 1)
+    assert calcular_pagina_slot(3, 2) == (1, 0)
+    assert calcular_pagina_slot(4, 2) == (1, 1)
+
+
+def test_calcular_total_paginas():
+    assert calcular_total_paginas(1) == 12
+    assert calcular_total_paginas(12) == 1
+    assert calcular_total_paginas(2) == 6
+
+
+# ---------------------------------------------------------------
+# Testes de centralização (Frente A)
+# ---------------------------------------------------------------
+
+def test_calcular_ponto_desenho_centraliza_verticalmente():
+    x, y = calcular_ponto_desenho(100, 200, 12)
+    assert x == 100
+    assert y == pytest.approx(200 - 4.2)  # 12 * 0.35
