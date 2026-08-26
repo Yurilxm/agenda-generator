@@ -259,6 +259,7 @@ def gerar_calendario(
         "feriado": "Confraternização Universal",  # ou None se não for feriado
         "vespera_feriado": False,
         "dia_util": False,  # True se não for fim de semana nem feriado
+        "dia_do_ano": 1,  # índice do dia no ano, começando em 1
     }
     """
     caminho_feriados_nacionais = Path(caminho_feriados_nacionais)
@@ -309,6 +310,7 @@ def gerar_calendario(
                     "feriado": nome_feriado,
                     "vespera_feriado": vespera_feriado,
                     "dia_util": dia_util,
+                    "dia_do_ano": len(dias_do_ano) + 1,  # <-- ADICIONADO
                 }
             )
 
@@ -337,5 +339,6 @@ if __name__ == "__main__":
                 f"{d['dia_semana']:<15} "
                 f"feriado={d['feriado']} "
                 f"véspera={d['vespera_feriado']} "
-                f"útil={d['dia_util']}"
+                f"útil={d['dia_util']} "
+                f"dia_do_ano={d['dia_do_ano']}"
             )

@@ -73,7 +73,8 @@ def test_carregar_layout_valido(tmp_path: Path):
 
     layout = carregar_layout(layout_file)
     assert layout["week_start"] == "sunday"
-    assert len(layout["grid"]) == 6
+    # Com a nova estrutura, o grid está dentro do slot implícito
+    assert len(layout["slots"][0]["grid"]) == 6
     assert layout["months_per_page"] == 1
 
 
@@ -141,7 +142,7 @@ def test_registrar_fonte_customizada_sucesso(mock_ttf, mock_register, tmp_path: 
 
 
 # ---------------------------------------------------------------
-# Testes de paginação (Frente C)
+# Testes de paginação (Frente C) – com compatibilidade
 # ---------------------------------------------------------------
 
 def test_calcular_pagina_slot_agenda():
