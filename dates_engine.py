@@ -324,6 +324,10 @@ def gerar_calendario(
 if __name__ == "__main__":
     import sys
 
+    # Configurar encoding UTF-8 para saída no terminal Windows
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
     # Se não for informado ano, usa automaticamente o próximo ano.
     ano = int(sys.argv[1]) if len(sys.argv) > 1 else ano_seguinte()
 

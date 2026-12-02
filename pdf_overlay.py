@@ -137,7 +137,7 @@ def carregar_layout(caminho: Path = CAMINHO_LAYOUT_PADRAO) -> dict:
                 if unidade_iteracao == "dia":
                     raise ValueError(
                         "Slots com 'grid' não são suportados quando 'unidade_iteracao' é 'dia'. "
-                        "Use 'campos' para formatos diários."
+                        "Use 'campos' para formatos diários ou 'align_to_monday' para visualização semanal."
                     )
 
     # conversão de coordenadas
@@ -248,6 +248,38 @@ def calcular_total_paginas(total_unidades_or_months_per_page: int,
 
 
 # ---------------------------------------------------------------
+# Agrupamento semanal (align_to_monday)
+# ---------------------------------------------------------------
+
+def _agrupar_por_semana(dados_calendario: list[dict]) -> list[list[dict]]:
+    """
+    Agrupa os dias do calendário em semanas (segunda-feira a domingo).
+
+    Retorna uma lista de semanas, onde cada semana é uma lista de dicionários de dias.
+    Semanas parciais no início/fim do ano são incluídas normalmente.
+    """
+    if not dados_calendario:
+        return []
+
+    semanas: list[list[dict]] = []
+    semana_atual: list[dict] = []
+
+    for dia in dados_calendario:
+        # dia_semana_indice: 0=segunda, 6=domingo
+        if dia["dia_semana_indice"] == 0 and semana_atual:
+            # Início de nova semana (segunda-feira)
+            semanas.append(semana_atual)
+            semana_atual = []
+        semana_atual.append(dia)
+
+    # Adiciona a última semana se não estiver vazia
+    if semana_atual:
+        semanas.append(semana_atual)
+
+    return semanas
+
+
+# ---------------------------------------------------------------
 # Registro de fonte
 # ---------------------------------------------------------------
 
@@ -300,14 +332,36 @@ def gerar_overlay_pdf(
         total_unidades = len(dados_calendario)
         unidades = list(range(1, total_unidades + 1))
 
-    # Para alinhamento semanal, aqui seria implementada a lógica de agrupar semanas.
-    # Nesta versão, apenas documentamos que o alinhamento fica pendente,
-    # mas a validação impede combinações inválidas.
-    # A implementação completa será feita quando o template real existir.
+    # Alinhamento semanal (align_to_monday)
+    # Quando True e unidade_iteracao == "dia", agrupa dias em semanas (segunda-domingo)
+    # e usa semanas como unidade de paginação.
+    align_to_monday = layout_config.get("align_to_monday", False)
+    if align_to_monday and unidade_iteracao == "dia":
+        # Agrupa dias em semanas começando na segunda-feira
+        semanas = _agrupar_por_semana(dados_calendario)
+        unidades = semanas
+        total_unidades = len(semanas)
+        unidade_iteracao = "semana"
+    else:
+        align_to_monday = False
 
     total_paginas = calcular_total_paginas(total_unidades, page_pattern)
     if len(template.pages) < total_paginas:
         raise ValueError(f"Template precisa de {total_paginas} páginas, mas tem {len(template.pages)}.")
+
+    # Validar tamanho consistente das páginas do template
+    primeira_pagina = template.pages[0]
+    largura_ref = float(primeira_pagina.mediabox.width)
+    altura_ref = float(primeira_pagina.mediabox.height)
+    for i, page in enumerate(template.pages[:total_paginas]):
+        w = float(page.mediabox.width)
+        h = float(page.mediabox.height)
+        if abs(w - largura_ref) > 1 or abs(h - altura_ref) > 1:
+            raise ValueError(
+                f"Página {i} do template tem tamanho diferente ({w:.0f}x{h:.0f} pts) "
+                f"da página 0 ({largura_ref:.0f}x{altura_ref:.0f} pts). "
+                "Todas as páginas devem ter o mesmo tamanho."
+            )
 
     writer = PdfWriter()
 
@@ -318,6 +372,8 @@ def gerar_overlay_pdf(
             if p == pagina_idx:
                 if unidade_iteracao == "mes":
                     unidades_na_pagina.append({"tipo": "mes", "valor": unidades[unidade_idx]})
+                elif unidade_iteracao == "semana":
+                    unidades_na_pagina.append({"tipo": "semana", "valor": unidades[unidade_idx]})
                 else:
                     dia_info = dados_calendario[unidade_idx]
                     unidades_na_pagina.append({"tipo": "dia", "valor": dia_info})
@@ -335,12 +391,17 @@ def gerar_overlay_pdf(
         writer.write(f)
 
 
-def _obter_slot(layout, unidade_idx):
+def _obter_slot(layout: dict, unidade_idx: int) -> dict:
     _, slot_idx = calcular_pagina_slot(unidade_idx, layout["page_pattern"])
     return layout["slots"][slot_idx]
 
 
-def _criar_overlay_pagina(unidades_na_pagina, dados_calendario, layout, pagina_template):
+def _criar_overlay_pagina(
+    unidades_na_pagina: list[dict],
+    dados_calendario: list[dict],
+    layout: dict,
+    pagina_template,
+) -> BytesIO:
     largura = float(pagina_template.mediabox.width)
     altura = float(pagina_template.mediabox.height)
     buffer = BytesIO()
@@ -352,6 +413,9 @@ def _criar_overlay_pagina(unidades_na_pagina, dados_calendario, layout, pagina_t
             mes = unidade["valor"]
             dias_do_mes = [d for d in dados_calendario if d["mes"] == mes]
             unidade_idx = mes - 1
+        elif unidade["tipo"] == "semana":
+            dias_do_mes = unidade["valor"]  # lista de 1-7 dias
+            unidade_idx = dias_do_mes[0]["dia_do_ano"] - 1
         else:
             dia_info = unidade["valor"]
             dias_do_mes = [dia_info]
@@ -365,7 +429,7 @@ def _criar_overlay_pagina(unidades_na_pagina, dados_calendario, layout, pagina_t
     return buffer
 
 
-def _desenhar_unidade(c, dias_do_mes, layout, slot):
+def _desenhar_unidade(c: canvas.Canvas, dias_do_mes: list[dict], layout: dict, slot: dict) -> None:
     offset_x = slot.get("offset_x", 0)
     offset_y = slot.get("offset_y", 0)
 
@@ -397,20 +461,34 @@ def _desenhar_unidade(c, dias_do_mes, layout, slot):
     else:
         grid = slot["grid"]
         font_size = layout.get("font_size", 12)
-        primeiro_dia = dias_do_mes[0]
-        primeira_coluna = calcular_coluna(primeiro_dia["dia_semana_indice"],
-                                          layout.get("week_start", "sunday"))
-        for dia_info in dias_do_mes:
-            coluna = calcular_coluna(dia_info["dia_semana_indice"],
-                                     layout.get("week_start", "sunday"))
-            linha = calcular_linha(dia_info["dia"], primeira_coluna)
-            if linha >= len(grid):
-                continue
-            celula = grid[linha][coluna]
-            x_abs = offset_x + celula["x"]
-            y_abs = offset_y + celula["y"]
-            x_draw, y_draw = calcular_ponto_desenho(x_abs, y_abs, font_size)
-            c.drawCentredString(x_draw, y_draw, str(dia_info["dia"]))
+        week_start = layout.get("week_start", "sunday")
+
+        # Para visualização semanal (align_to_monday), a grade tem 1 linha x 7 colunas
+        # Os dias já vêm ordenados segunda a domingo
+        if len(dias_do_mes) > 1 and len(grid) == 1 and len(grid[0]) == 7:
+            # Modo semana: 1 linha, 7 colunas (segunda a domingo)
+            for i, dia_info in enumerate(dias_do_mes):
+                if i >= 7:
+                    break
+                celula = grid[0][i]
+                x_abs = offset_x + celula["x"]
+                y_abs = offset_y + celula["y"]
+                x_draw, y_draw = calcular_ponto_desenho(x_abs, y_abs, font_size)
+                c.drawCentredString(x_draw, y_draw, str(dia_info["dia"]))
+        else:
+            # Modo mensal tradicional
+            primeiro_dia = dias_do_mes[0]
+            primeira_coluna = calcular_coluna(primeiro_dia["dia_semana_indice"], week_start)
+            for dia_info in dias_do_mes:
+                coluna = calcular_coluna(dia_info["dia_semana_indice"], week_start)
+                linha = calcular_linha(dia_info["dia"], primeira_coluna)
+                if linha >= len(grid):
+                    continue
+                celula = grid[linha][coluna]
+                x_abs = offset_x + celula["x"]
+                y_abs = offset_y + celula["y"]
+                x_draw, y_draw = calcular_ponto_desenho(x_abs, y_abs, font_size)
+                c.drawCentredString(x_draw, y_draw, str(dia_info["dia"]))
 
 
 def calcular_ponto_desenho(x_centro, y_centro, font_size):

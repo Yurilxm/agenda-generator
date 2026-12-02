@@ -12,24 +12,25 @@ A ideia é separar o design do template da lógica de datas, permitindo reutiliz
 * Identificação dos dias da semana.
 * Cálculo de feriados nacionais fixos.
 * Cálculo de datas móveis, como:
-
   * Páscoa
   * Carnaval
   * Sexta-feira Santa
   * Corpus Christi
 * Geração automática do **próximo ano** (ano atual + 1).
 * Suporte a múltiplos produtos:
-
   * **Agenda mensal** (um mês por página).
   * **Agenda diária** (um dia por página).
   * **Agenda semanal irregular** (padrão 2, 2, 1, 2 dias por página).
   * **Calendário de parede** (vários meses por página).
+  * **Visualização semanal alinhada** (`align_to_monday`) — novo na v2.0!
 * Preparação dos dados para aplicação em templates PDF.
 * Geração de PDFs personalizados a partir de templates.
 * Suporte a fontes customizadas (TTF/OTF).
-* Ferramenta interativa para seleção de coordenadas (coordinate picker).
-* Interface gráfica simples com Tkinter.
-* Testes automatizados para garantir o funcionamento do sistema.
+* Ferramenta interativa para seleção de coordenadas (coordinate picker) com GUI.
+* Interface gráfica simples com Tkinter e **temas configuráveis** — novo na v2.0!
+* Testes automatizados para garantir o funcionamento do sistema (54 testes).
+* **Validação de tamanho de página do template** — novo na v2.0!
+* **Feriados estaduais/municipais de exemplo** — novo na v2.0!
 
 ## 📦 Instalação
 
@@ -100,6 +101,25 @@ O resultado será salvo em:
 output/calendario_2027.pdf
 ```
 
+### Visualização semanal (align_to_monday)
+
+Para gerar agenda com semanas alinhadas (segunda a domingo), use um layout com `"align_to_monday": true` e `"unidade_iteracao": "dia"`:
+
+```json
+{
+  "unidade_iteracao": "dia",
+  "align_to_monday": true,
+  "page_pattern": [1],
+  "slots": [{
+    "offset_x": 0,
+    "offset_y": 0,
+    "grid": [[{"x": 50, "y": 600} for _ in range(7)]]
+  }]
+}
+```
+
+Isso agrupará os dias em semanas (segunda a domingo) e usará uma semana por slot/página.
+
 ### Especificar um ano manualmente
 
 Adicione a opção `--ano`:
@@ -111,16 +131,16 @@ python main.py --produto agenda --ano 2028 --template templates/modelo_agenda.pd
 ### Opções adicionais
 
 * `--layout`: caminho do arquivo de layout JSON. Se omitido, utiliza o layout padrão do produto:
-
   * Agenda: `config/layout_agenda_diaria.json`
   * Calendário: `config/layout_calendario_parede.json`
 * `--output`: caminho de saída personalizado.
 * `--feriados-opcionais`: arquivos JSON adicionais contendo feriados estaduais ou municipais.
+* `--version`: mostra a versão do programa.
 
 Exemplo completo:
 
 ```bash
-python main.py --produto agenda --ano 2028 --template templates/modelo.pdf --layout config/layout_agenda_diaria.json --output output/agenda_2028.pdf --feriados-opcionais config/feriados_estaduais.json
+python main.py --produto agenda --ano 2028 --template templates/modelo.pdf --layout config/layout_agenda_diaria.json --output output/agenda_2028.pdf --feriados-opcionais config/feriados_estaduais_exemplo.json config/feriados_municipais_exemplo.json
 ```
 
 ### Cálculo de datas (teste isolado)
@@ -158,6 +178,38 @@ Na janela, você pode:
 
 A interface gráfica utiliza as mesmas funções disponíveis na execução pelo terminal. Dessa forma, as opções de layout e os diferentes formatos de agenda e calendário continuam sendo suportados.
 
+### Temas visuais (v2.0+)
+
+A interface gráfica suporta temas configuráveis via `config/theme.json`. Você pode personalizar:
+
+* Cores (gradiente de fundo, botões, textos, status)
+* Dimensões (janela, card, padding)
+* Fontes (títulos, labels, botões, status)
+* Decorações (bolhas, ícones)
+
+Exemplo de `config/theme.json`:
+
+```json
+{
+  "name": "meu_tema",
+  "colors": {
+    "fundo": "#e8d5f5",
+    "botao": "#ff85a1",
+    "botao_hover": "#ff6b94",
+    "status_ok": "#2e7d32",
+    "status_erro": "#c62828"
+  },
+  "dimensions": {
+    "window_width": 620,
+    "window_height": 540
+  },
+  "fonts": {
+    "title": ["Segoe UI", 16, "bold"],
+    "button": ["Segoe UI", 12, "bold"]
+  }
+}
+```
+
 ## 🧪 Testes
 
 Para executar todos os testes automatizados:
@@ -166,27 +218,37 @@ Para executar todos os testes automatizados:
 pytest
 ```
 
+Para executar com cobertura:
+
+```bash
+pytest --cov=.
+```
+
+Os testes cobrem:
+- Motor de datas (feriados, dias úteis, anos bissextos)
+- Overlay PDF (paginação, grids, campos, fontes)
+- Coordinate picker (interpolação, conversão de coordenadas)
+- Generalização (page_pattern, slots, unidades mm/superior_esquerda)
+- **Integração end-to-end** (geração completa de PDFs, validação de template, CLI)
+
 ## 📁 Estrutura do projeto
 
 ```text
 agenda-generator/
-├── main.py
-│   └── Ponto de entrada principal (CLI)
-├── gui.py
-│   └── Interface gráfica utilizando Tkinter
-├── dates_engine.py
-│   └── Cálculo de datas, feriados e dias úteis
-├── pdf_overlay.py
-│   └── Overlay dos números e campos no template PDF
-├── generate_test_template.py
-│   └── Gera PDFs de teste (agenda e calendário)
+├── main.py                    # Ponto de entrada principal (CLI)
+├── gui.py                     # Interface gráfica com temas
+├── dates_engine.py            # Cálculo de datas, feriados e dias úteis
+├── pdf_overlay.py             # Overlay dos números e campos no template PDF
+├── generate_test_template.py  # Gera PDFs de teste (agenda e calendário)
 ├── tools/
-│   └── coordinate_picker.py
-│       └── Ferramenta interativa de seleção de coordenadas
+│   └── coordinate_picker.py   # Ferramenta interativa de seleção de coordenadas
 ├── config/
-│   ├── feriados.json
-│   ├── layout_agenda_diaria.json
-│   └── layout_calendario_parede.json
+│   ├── feriados.json                     # Feriados nacionais fixos
+│   ├── feriados_estaduais_exemplo.json   # Exemplo feriados estaduais
+│   ├── feriados_municipais_exemplo.json  # Exemplo feriados municipais
+│   ├── layout_agenda_diaria.json         # Layout padrão agenda diária
+│   ├── layout_calendario_parede.json     # Layout calendário de parede
+│   └── theme.json                        # Tema visual da GUI
 ├── templates/
 │   └── Templates PDF (oficiais e de teste)
 ├── output/
@@ -195,7 +257,8 @@ agenda-generator/
 │   ├── test_dates_engine.py
 │   ├── test_pdf_overlay.py
 │   ├── test_coordinate_picker.py
-│   └── test_generalizacao.py
+│   ├── test_generalizacao.py
+│   └── test_integration.py       # Testes end-to-end
 ├── requirements.txt
 ├── requirements-dev.txt
 └── README.md
@@ -220,7 +283,7 @@ Motor de datas
         │
         ▼
 Unidade de iteração
-(mês ou dia)
+(mês, dia ou semana)
         │
         ▼
 Page Pattern
@@ -274,7 +337,7 @@ As coordenadas podem ser fornecidas em:
 Para utilizar milímetros com origem superior esquerda, adicione:
 
 ```json
-"unidade": "mm",
+"unidade_coordenadas": "mm",
 "origem": "superior_esquerda",
 "altura_pagina_mm": 297
 ```
@@ -292,12 +355,13 @@ O sistema converte automaticamente essas coordenadas para pontos PDF.
 
 ### Iteração e paginação (`unidade_iteracao` e `page_pattern`)
 
-O sistema pode iterar por **mês** ou por **dia**.
+O sistema pode iterar por **mês**, por **dia** ou por **semana** (com `align_to_monday`).
 
 Para definir isso, utilize `unidade_iteracao`:
 
 * `"mes"`: cada unidade de processamento representa um mês.
 * `"dia"`: cada unidade de processamento representa um dia do ano.
+* `"semana"`: (interno) usado automaticamente quando `align_to_monday: true`.
 
 A distribuição das unidades nas páginas é controlada por `page_pattern`, uma lista de inteiros que se repete ciclicamente.
 
@@ -330,6 +394,14 @@ Exemplos:
 ```
 
 O padrão `[2, 2, 1, 2]` permite distribuir os dias em páginas seguindo uma sequência de 2, 2, 1 e 2 dias, repetida conforme necessário.
+
+#### Visualização semanal alinhada (v2.0+)
+
+```json
+"page_pattern": [1],
+"unidade_iteracao": "dia",
+"align_to_monday": true
+```
 
 O campo antigo `months_per_page` é mantido por compatibilidade. Internamente, ele equivale a um `page_pattern` contendo um único valor.
 
@@ -418,20 +490,26 @@ Se `font_file` não for informado, será utilizada a fonte padrão Helvetica.
 
 Para evitar medições manuais, utilize o `tools/coordinate_picker.py`.
 
-A ferramenta abre o PDF, renderiza a página como imagem e permite clicar em dois pontos:
+A ferramenta abre o PDF, renderiza a página como imagem e permite clicar nos pontos necessários:
 
-1. Centro da célula superior esquerda.
-2. Centro da célula inferior direita.
-
-A partir desses dois pontos, o sistema interpola automaticamente as 42 células da grade 6x7.
+* **Modo `grade`**: clique no centro da célula superior esquerda e no centro da célula inferior direita → gera grade 7x6.
+* **Modo `multi-grade`**: clique dois pontos por slot → gera múltiplos slots com grade.
+* **Modo `campos`** (v2.0+): interface gráfica para selecionar tipo de campo e clicar na posição → gera layout com `campos`.
 
 Uso:
 
 ```bash
-python tools/coordinate_picker.py templates/template_teste_grade.pdf --pagina 0 --output config/layout_gerado.json
+# Modo grade (agenda mensal)
+python tools/coordinate_picker.py templates/template_teste_grade.pdf --modo grade
+
+# Modo multi-grade (calendário de parede)
+python tools/coordinate_picker.py templates/template_teste_grade.pdf --modo multi-grade --slots 12
+
+# Modo campos (agenda diária/semanal)
+python tools/coordinate_picker.py templates/template_teste_grade.pdf --modo campos --campos 4
 ```
 
-Após clicar nos dois pontos, o script gera um arquivo JSON no formato esperado pelo sistema.
+Após clicar nos pontos, o script gera um arquivo JSON no formato esperado pelo sistema.
 
 Revise o arquivo gerado e renomeie-o ou mova-o para o local desejado, se necessário.
 
@@ -448,8 +526,12 @@ Feriados estaduais ou municipais podem ser adicionados em arquivos JSON separado
 Exemplo:
 
 ```bash
-python main.py --produto agenda --ano 2028 --template templates/modelo.pdf --feriados-opcionais config/feriados_estaduais.json
+python main.py --produto agenda --ano 2028 --template templates/modelo.pdf --feriados-opcionais config/feriados_estaduais_exemplo.json config/feriados_municipais_exemplo.json
 ```
+
+Arquivos de exemplo incluídos:
+- `config/feriados_estaduais_exemplo.json` — feriados estaduais comuns (SP, RJ, RS, PR, SC, etc.)
+- `config/feriados_municipais_exemplo.json` — feriados municipais comuns (aniversários de capitais, padroeiros)
 
 ## 🧪 Passo a passo para testar
 
@@ -501,14 +583,15 @@ Após clicar em **"Gerar PDF"**, verifique se o calendário foi gerado corretame
 
 ## 🛠️ Tecnologias
 
-* Python 3
-* Tkinter
-* Pytest
-* pypdf
-* ReportLab
-* PyMuPDF
-* Matplotlib
-* JSON
+* Python 3.10+
+* Tkinter (GUI nativa)
+* Pytest (testes)
+* pypdf (leitura/escrita PDF)
+* ReportLab (geração PDF)
+* PyMuPDF (renderização PDF para coordinate picker)
+* Matplotlib (interface interativa coordinate picker)
+* python-dateutil (cálculo de Páscoa)
+* JSON (configurações)
 
 As bibliotecas `pypdf` e `reportlab` são utilizadas para manipulação e geração de PDFs.
 
@@ -518,7 +601,7 @@ O `matplotlib` é utilizado na interface interativa do coordinate picker.
 
 O **Tkinter** é utilizado para a interface gráfica principal.
 
-Os arquivos JSON são utilizados para armazenar configurações de feriados e layouts.
+Os arquivos JSON são utilizados para armazenar configurações de feriados, layouts e temas.
 
 ## 📌 Objetivo do projeto
 
@@ -526,4 +609,34 @@ Automatizar a criação anual de agendas e calendários personalizados, eliminan
 
 A arquitetura foi desenvolvida para separar a **lógica de geração**, os **dados de calendário** e o **design dos templates**, permitindo que novos modelos e formatos sejam adicionados sem a necessidade de alterar o mecanismo principal do sistema.
 
-No futuro, o projeto poderá receber melhorias adicionais na interface gráfica para facilitar ainda mais a configuração e utilização do sistema.
+## 📋 Changelog
+
+### v2.0.0 (2026-12-02)
+- ✅ **align_to_monday**: Visualização semanal alinhada (segunda a domingo)
+- ✅ **Temas GUI**: Configuração visual via `config/theme.json`
+- ✅ **Validação de template**: Verifica tamanho consistente das páginas
+- ✅ **Feriados de exemplo**: Arquivos estaduais/municipais em `config/`
+- ✅ **Coordinate picker modo `campos`**: Interface gráfica em vez de `input()`
+- ✅ **Type hints completos**: Funções internas tipadas
+- ✅ **Encoding UTF-8**: Correção de acentuação no terminal Windows
+- ✅ **Error handling GUI**: Separação erros de usuário vs desenvolvedor
+- ✅ **Testes de integração**: 8 novos testes end-to-end
+- ✅ **CLI melhorado**: `--version`, help detalhado com exemplos
+- ✅ **Gradiente otimizado**: PhotoImage em vez de 540 linhas Canvas
+- ✅ **Layout calendário gerado programaticamente**: `generate_test_template.py`
+- ✅ **Limpeza do repo**: Removidos `build/`, `dist/`
+
+### v1.0.0
+- Versão inicial com suporte a agenda mensal, diária, semanal irregular e calendário de parede
+
+## 🤝 Contribuindo
+
+1. Faça um fork do projeto
+2. Crie uma branch para sua feature (`git checkout -b feature/nova-funcionalidade`)
+3. Commit suas mudanças (`git commit -am 'Adiciona nova funcionalidade'`)
+4. Push para a branch (`git push origin feature/nova-funcionalidade`)
+5. Abra um Pull Request
+
+## 📄 Licença
+
+Este projeto está sob a licença MIT. Veja o arquivo `LICENSE` para mais detalhes.

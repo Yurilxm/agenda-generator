@@ -42,6 +42,10 @@ Desktop.ini
 *.swo
 *~
 
+# --- Arquivos temporários de configuração gerados ---
+config/layout_grade.json
+config/test.json
+
 # --- Logs e arquivos temporários ---
 *.log
 *.tmp

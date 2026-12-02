@@ -17,37 +17,151 @@ Visual:
 - Card central branco com borda rosa.
 - Botão com cantos arredondados (Canvas).
 - Fontes grandes e legíveis.
+- Temas configuráveis via config/theme.json
 """
 
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from pathlib import Path
-import traceback
+import logging
+import json
+
+BASE_DIR = Path(__file__).resolve().parent
 
 from dates_engine import ano_seguinte
 from pdf_overlay import carregar_layout, gerar_overlay_pdf
 
-# Paleta de cores baseada no CSS fornecido
-BABY_BLUE = "#bde0fe"
-BABY_PINK = "#ffafcc"
-BABY_LILAC = "#cdb4db"
-BLUE_MID = "#a2d2ff"
-PINK_MID = "#ff85a1"
-LILAC_MID = "#b695c0"
-WHITE_SOFT = "#fff9fc"
-TEXT_DARK = "#4a3f5c"
-TEXT_MID = "#7a6a8a"
+# Configurar logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
 
-COR_FUNDO = "#e8d5f5"       # fundo lilás claro
-COR_CARD = WHITE_SOFT
-COR_TITULO = TEXT_DARK
-COR_TEXTO = TEXT_DARK
-COR_BOTAO = PINK_MID
-COR_BOTAO_HOVER = "#ff6b94"
-COR_BOTAO_TEXTO = "white"
-COR_STATUS_OK = "#2e7d32"
-COR_STATUS_ERRO = "#c62828"
-COR_STATUS_INFO = "#1565c0"
+
+class Theme:
+    """Gerenciador de temas visuais carregados de JSON."""
+
+    DEFAULT_COLORS = {
+        "baby_blue": "#bde0fe",
+        "baby_pink": "#ffafcc",
+        "baby_lilac": "#cdb4db",
+        "blue_mid": "#a2d2ff",
+        "pink_mid": "#ff85a1",
+        "lilac_mid": "#b695c0",
+        "white_soft": "#fff9fc",
+        "text_dark": "#4a3f5c",
+        "text_mid": "#7a6a8a",
+        "fundo": "#e8d5f5",
+        "card": "#fff9fc",
+        "titulo": "#4a3f5c",
+        "texto": "#4a3f5c",
+        "botao": "#ff85a1",
+        "botao_hover": "#ff6b94",
+        "botao_texto": "white",
+        "status_ok": "#2e7d32",
+        "status_erro": "#c62828",
+        "status_info": "#1565c0",
+    }
+
+    DEFAULT_DIMENSIONS = {
+        "window_width": 620,
+        "window_height": 540,
+        "card_width": 500,
+        "card_height": 430,
+        "card_padding": 20,
+        "card_border_width": 2,
+    }
+
+    DEFAULT_FONTS = {
+        "title": ["Segoe UI", 16, "bold"],
+        "subtitle": ["Segoe UI", 10],
+        "label": ["Segoe UI", 10],
+        "entry": ["Segoe UI", 10],
+        "button": ["Segoe UI", 12, "bold"],
+        "status": ["Segoe UI", 9],
+        "combo": ["Segoe UI", 10],
+    }
+
+    DEFAULT_DECORATIONS = {
+        "bubbles": [
+            [30, 500, 60, 530, "baby_pink"],
+            [80, 100, 120, 140, "baby_blue"],
+            [450, 80, 490, 120, "baby_lilac"],
+            [550, 450, 590, 490, "baby_pink"],
+            [200, 50, 220, 70, "blue_mid"],
+            [400, 500, 430, 530, "baby_lilac"],
+            [50, 250, 70, 270, "baby_blue"],
+        ],
+        "icons": [
+            [560, 60, "❤", 14, "pink_mid"],
+            [60, 430, "⭐", 12, "lilac_mid"],
+            [580, 380, "⭐", 10, "pink_mid"],
+        ],
+    }
+
+    def __init__(self, theme_path: Path | None = None):
+        self.colors = self.DEFAULT_COLORS.copy()
+        self.dimensions = self.DEFAULT_DIMENSIONS.copy()
+        self.fonts = self.DEFAULT_FONTS.copy()
+        self.decorations = self.DEFAULT_DECORATIONS.copy()
+
+        if theme_path and theme_path.exists():
+            self._load_from_file(theme_path)
+
+    def _load_from_file(self, theme_path: Path) -> None:
+        try:
+            with open(theme_path, encoding="utf-8") as f:
+                data = json.load(f)
+            if "colors" in data:
+                self.colors.update(data["colors"])
+            if "dimensions" in data:
+                self.dimensions.update(data["dimensions"])
+            if "fonts" in data:
+                self.fonts.update(data["fonts"])
+            if "decorations" in data:
+                self.decorations.update(data["decorations"])
+            logger.info(f"Tema carregado: {theme_path}")
+        except Exception as e:
+            logger.warning(f"Erro ao carregar tema {theme_path}: {e}. Usando padrão.")
+
+    def get_color(self, key: str) -> str:
+        return self.colors.get(key, self.DEFAULT_COLORS.get(key, "#000000"))
+
+    def get_dimension(self, key: str) -> int:
+        return self.dimensions.get(key, self.DEFAULT_DIMENSIONS.get(key, 0))
+
+    def get_font(self, key: str) -> tuple:
+        return tuple(self.fonts.get(key, self.DEFAULT_FONTS.get(key, ("Segoe UI", 10))))
+
+    def get_decorations(self) -> dict:
+        return self.decorations
+
+
+# Carregar tema padrão
+_THEME = Theme(BASE_DIR / "config" / "theme.json")
+
+# Expor cores como constantes para compatibilidade
+BABY_BLUE = _THEME.get_color("baby_blue")
+BABY_PINK = _THEME.get_color("baby_pink")
+BABY_LILAC = _THEME.get_color("baby_lilac")
+BLUE_MID = _THEME.get_color("blue_mid")
+PINK_MID = _THEME.get_color("pink_mid")
+LILAC_MID = _THEME.get_color("lilac_mid")
+WHITE_SOFT = _THEME.get_color("white_soft")
+TEXT_DARK = _THEME.get_color("text_dark")
+TEXT_MID = _THEME.get_color("text_mid")
+
+COR_FUNDO = _THEME.get_color("fundo")
+COR_CARD = _THEME.get_color("card")
+COR_TITULO = _THEME.get_color("titulo")
+COR_TEXTO = _THEME.get_color("texto")
+COR_BOTAO = _THEME.get_color("botao")
+COR_BOTAO_HOVER = _THEME.get_color("botao_hover")
+COR_BOTAO_TEXTO = _THEME.get_color("botao_texto")
+COR_STATUS_OK = _THEME.get_color("status_ok")
+COR_STATUS_ERRO = _THEME.get_color("status_erro")
+COR_STATUS_INFO = _THEME.get_color("status_info")
 
 
 class RoundedButton(tk.Canvas):
@@ -99,7 +213,9 @@ class GeradorApp:
     def __init__(self, root):
         self.root = root
         root.title("Gerador de Agendas e Calendários")
-        root.geometry("620x540")
+        w = _THEME.get_dimension("window_width")
+        h = _THEME.get_dimension("window_height")
+        root.geometry(f"{w}x{h}")
         root.resizable(False, False)
         root.configure(bg=COR_FUNDO)
 
@@ -114,67 +230,85 @@ class GeradorApp:
         self.criar_widgets()
 
     def criar_fundo_decorativo(self):
-        """Desenha gradiente simples e bolhas no fundo."""
+        """Desenha gradiente otimizado e bolhas no fundo usando tema."""
         self.canvas = tk.Canvas(self.root, bg=COR_FUNDO, highlightthickness=0)
         self.canvas.place(x=0, y=0, relwidth=1, relheight=1)
 
-        largura = 620
-        altura = 540
-        for i in range(altura):
-            r = int(0xe8 + (0xff - 0xe8) * i / altura)
-            g = int(0xd5 + (0xff - 0xd5) * i / altura)
-            b = int(0xf5 + (0xff - 0xf5) * i / altura)
-            cor = f"#{r:02x}{g:02x}{b:02x}"
-            self.canvas.create_line(0, i, largura, i, fill=cor)
+        largura = _THEME.get_dimension("window_width")
+        altura = _THEME.get_dimension("window_height")
 
-        bolhas = [
-            (30, 500, 60, 530, BABY_PINK),
-            (80, 100, 120, 140, BABY_BLUE),
-            (450, 80, 490, 120, BABY_LILAC),
-            (550, 450, 590, 490, BABY_PINK),
-            (200, 50, 220, 70, BLUE_MID),
-            (400, 500, 430, 530, BABY_LILAC),
-            (50, 250, 70, 270, BABY_BLUE),
-        ]
-        for x1, y1, x2, y2, cor in bolhas:
+        # Criar gradiente usando PhotoImage (muito mais rápido que N linhas)
+        self._gradient_img = tk.PhotoImage(width=largura, height=altura)
+        # Cores do gradiente derivadas do tema
+        cor_inicio = _THEME.get_color("fundo")  # #e8d5f5
+        cor_fim = "#ffffff"
+        r1, g1, b1 = int(cor_inicio[1:3], 16), int(cor_inicio[3:5], 16), int(cor_inicio[5:7], 16)
+        r2, g2, b2 = int(cor_fim[1:3], 16), int(cor_fim[3:5], 16), int(cor_fim[5:7], 16)
+        for y in range(altura):
+            r = int(r1 + (r2 - r1) * y / altura)
+            g = int(g1 + (g2 - g1) * y / altura)
+            b = int(b1 + (b2 - b1) * y / altura)
+            cor = f"#{r:02x}{g:02x}{b:02x}"
+            self._gradient_img.put(cor, to=(0, y, largura, y + 1))
+        self.canvas.create_image(0, 0, image=self._gradient_img, anchor="nw")
+
+        # Bolhas decorativas do tema
+        for bolha in _THEME.get_decorations().get("bubbles", []):
+            x1, y1, x2, y2, cor_key = bolha
+            cor = _THEME.get_color(cor_key)
             self.canvas.create_oval(x1, y1, x2, y2, fill=cor, outline="")
 
-        self.canvas.create_text(560, 60, text="❤", font=("Segoe UI", 14), fill=PINK_MID)
-        self.canvas.create_text(60, 430, text="⭐", font=("Segoe UI", 12), fill=LILAC_MID)
-        self.canvas.create_text(580, 380, text="⭐", font=("Segoe UI", 10), fill=PINK_MID)
+        # Ícones decorativos do tema
+        for icone in _THEME.get_decorations().get("icons", []):
+            x, y, texto, tamanho, cor_key = icone
+            cor = _THEME.get_color(cor_key)
+            self.canvas.create_text(x, y, text=texto, font=("Segoe UI", tamanho), fill=cor)
 
     def criar_widgets(self):
-        card = tk.Frame(self.root, bg=COR_CARD, bd=0, highlightthickness=2,
-                        highlightbackground=BABY_PINK, padx=20, pady=20)
-        card.place(relx=0.5, rely=0.5, anchor="center", width=500, height=430)
+        card_w = _THEME.get_dimension("card_width")
+        card_h = _THEME.get_dimension("card_height")
+        card_pad = _THEME.get_dimension("card_padding")
+        card_border = _THEME.get_dimension("card_border_width")
 
+        card = tk.Frame(self.root, bg=COR_CARD, bd=0, highlightthickness=card_border,
+                        highlightbackground=BABY_PINK, padx=card_pad, pady=card_pad)
+        card.place(relx=0.5, rely=0.5, anchor="center", width=card_w, height=card_h)
+
+        titulo_font = _THEME.get_font("title")
         titulo = tk.Label(
             card,
             text="✨ Gerador de Agendas ✨",
-            font=("Segoe UI", 16, "bold"),
+            font=titulo_font,
             bg=COR_CARD,
             fg=LILAC_MID,
         )
         titulo.pack(pady=(0, 10))
 
+        subtitulo_font = _THEME.get_font("subtitle")
         subtitulo = tk.Label(
             card,
             text="Crie agendas e calendários personalizados",
-            font=("Segoe UI", 10),
+            font=subtitulo_font,
             bg=COR_CARD,
             fg=TEXT_MID,
         )
         subtitulo.pack(pady=(0, 15))
 
+        label_font = _THEME.get_font("label")
+        entry_font = _THEME.get_font("entry")
+        button_font = _THEME.get_font("button")
+        combo_font = _THEME.get_font("combo")
+        status_font = _THEME.get_font("status")
+
         def criar_campo(parent, label, var, command=None, button_text="Procurar...", width=28):
             frame = tk.Frame(parent, bg=COR_CARD)
             frame.pack(fill="x", pady=5)
 
-            lbl = tk.Label(frame, text=label, font=("Segoe UI", 10),
+            lbl = tk.Label(frame, text=label, font=label_font,
                            bg=COR_CARD, fg=TEXT_DARK, width=22, anchor="w")
             lbl.pack(side="left")
 
-            entry = tk.Entry(frame, textvariable=var, font=("Segoe UI", 10),
+            entry = tk.Entry(frame, textvariable=var, font=entry_font,
                              bd=1, relief="solid", width=width)
             entry.pack(side="left", padx=5)
 
@@ -189,11 +323,11 @@ class GeradorApp:
         # Produto
         produto_frame = tk.Frame(card, bg=COR_CARD)
         produto_frame.pack(fill="x", pady=5)
-        tk.Label(produto_frame, text="Produto:", font=("Segoe UI", 10),
+        tk.Label(produto_frame, text="Produto:", font=label_font,
                  bg=COR_CARD, fg=TEXT_DARK, width=22, anchor="w").pack(side="left")
         combo = ttk.Combobox(produto_frame, textvariable=self.produto_var,
                              values=["agenda", "calendario"], state="readonly",
-                             width=26, font=("Segoe UI", 10))
+                             width=26, font=combo_font)
         combo.pack(side="left", padx=5)
 
         # Template
@@ -208,9 +342,9 @@ class GeradorApp:
         ano_frame = tk.Frame(card, bg=COR_CARD)
         ano_frame.pack(fill="x", pady=5)
         tk.Label(ano_frame, text="Ano (vazio = próximo ano):",
-                 font=("Segoe UI", 10), bg=COR_CARD, fg=TEXT_DARK,
+                 font=label_font, bg=COR_CARD, fg=TEXT_DARK,
                  width=22, anchor="w").pack(side="left")
-        tk.Entry(ano_frame, textvariable=self.ano_var, font=("Segoe UI", 10),
+        tk.Entry(ano_frame, textvariable=self.ano_var, font=entry_font,
                  bd=1, relief="solid", width=10).pack(side="left", padx=5)
 
         # Saída
@@ -228,12 +362,12 @@ class GeradorApp:
             bg=PINK_MID,
             fg="white",
             hover_bg=COR_BOTAO_HOVER,
-            font=("Segoe UI", 12, "bold"),
+            font=button_font,
         )
         btn_gerar.pack(pady=(15, 5))
 
         # Status
-        self.status_label = tk.Label(card, text="", font=("Segoe UI", 9),
+        self.status_label = tk.Label(card, text="", font=status_font,
                                      bg=COR_CARD, fg=COR_STATUS_INFO)
         self.status_label.pack(pady=(5, 0))
 
@@ -281,9 +415,9 @@ class GeradorApp:
                 return
         else:
             if self.produto_var.get() == "agenda":
-                layout_path = Path("config/layout_agenda_diaria.json")
+                layout_path = BASE_DIR / "config" / "layout_agenda_diaria.json"
             else:
-                layout_path = Path("config/layout_calendario_parede.json")
+                layout_path = BASE_DIR / "config" / "layout_calendario_parede.json"
 
         ano = None
         if self.ano_var.get():
@@ -298,7 +432,7 @@ class GeradorApp:
         if self.saida_path.get():
             output_pdf = Path(self.saida_path.get())
         else:
-            output_dir = Path("output")
+            output_dir = BASE_DIR / "output"
             output_dir.mkdir(exist_ok=True)
             sufixo = "agenda" if self.produto_var.get() == "agenda" else "calendario"
             output_pdf = output_dir / f"{sufixo}_{ano}.pdf"
@@ -320,9 +454,22 @@ class GeradorApp:
                 fg=COR_STATUS_OK,
             )
             messagebox.showinfo("Sucesso", f"PDF gerado:\n{output_pdf}")
+        except FileNotFoundError as e:
+            self.status_label.config(text="Arquivo não encontrado", fg=COR_STATUS_ERRO)
+            messagebox.showerror("Erro", f"Arquivo não encontrado:\n{e}")
+        except ValueError as e:
+            self.status_label.config(text="Configuração inválida", fg=COR_STATUS_ERRO)
+            messagebox.showerror("Erro de configuração", f"Parâmetro inválido:\n{e}")
         except Exception as e:
-            self.status_label.config(text="Erro ao gerar PDF", fg=COR_STATUS_ERRO)
-            messagebox.showerror("Erro", f"Ocorreu um erro:\n{e}\n\n{traceback.format_exc()}")
+            self.status_label.config(text="Erro interno", fg=COR_STATUS_ERRO)
+            # Log técnico para debug (não mostrado ao usuário)
+            logger.error("Erro ao gerar PDF", exc_info=True)
+            messagebox.showerror(
+                "Erro",
+                "Ocorreu um erro inesperado ao gerar o PDF.\n"
+                "Verifique os arquivos de template e layout e tente novamente.\n\n"
+                f"Detalhes técnicos: {type(e).__name__}: {e}"
+            )
 
 
 if __name__ == "__main__":

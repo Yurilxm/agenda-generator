@@ -164,6 +164,11 @@ def gerar_pdf_calendario_parede(caminho_saida: Path, layout_out: Path | None = N
 
 
 if __name__ == "__main__":
+    import sys
+    # Configurar encoding UTF-8 para saída no terminal Windows
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
     parser = argparse.ArgumentParser(description="Gera PDF de teste para overlay.")
     parser.add_argument("--mode", choices=("agenda", "calendario"), default="agenda")
     parser.add_argument("--out", type=Path, required=True, help="Caminho de saída do PDF.")

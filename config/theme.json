@@ -1,0 +1,58 @@
+{
+  "name": "default",
+  "description": "Tema pastel padrão inspirado na marca",
+  "colors": {
+    "baby_blue": "#bde0fe",
+    "baby_pink": "#ffafcc",
+    "baby_lilac": "#cdb4db",
+    "blue_mid": "#a2d2ff",
+    "pink_mid": "#ff85a1",
+    "lilac_mid": "#b695c0",
+    "white_soft": "#fff9fc",
+    "text_dark": "#4a3f5c",
+    "text_mid": "#7a6a8a",
+    "fundo": "#e8d5f5",
+    "card": "#fff9fc",
+    "titulo": "#4a3f5c",
+    "texto": "#4a3f5c",
+    "botao": "#ff85a1",
+    "botao_hover": "#ff6b94",
+    "botao_texto": "white",
+    "status_ok": "#2e7d32",
+    "status_erro": "#c62828",
+    "status_info": "#1565c0"
+  },
+  "dimensions": {
+    "window_width": 620,
+    "window_height": 540,
+    "card_width": 500,
+    "card_height": 430,
+    "card_padding": 20,
+    "card_border_width": 2
+  },
+  "fonts": {
+    "title": ["Segoe UI", 16, "bold"],
+    "subtitle": ["Segoe UI", 10],
+    "label": ["Segoe UI", 10],
+    "entry": ["Segoe UI", 10],
+    "button": ["Segoe UI", 12, "bold"],
+    "status": ["Segoe UI", 9],
+    "combo": ["Segoe UI", 10]
+  },
+  "decorations": {
+    "bubbles": [
+      [30, 500, 60, 530, "baby_pink"],
+      [80, 100, 120, 140, "baby_blue"],
+      [450, 80, 490, 120, "baby_lilac"],
+      [550, 450, 590, 490, "baby_pink"],
+      [200, 50, 220, 70, "blue_mid"],
+      [400, 500, 430, 530, "baby_lilac"],
+      [50, 250, 70, 270, "baby_blue"]
+    ],
+    "icons": [
+      [560, 60, "❤", 14, "pink_mid"],
+      [60, 430, "⭐", 12, "lilac_mid"],
+      [580, 380, "⭐", 10, "pink_mid"]
+    ]
+  }
+}
