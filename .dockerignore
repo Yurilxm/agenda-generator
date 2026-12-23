@@ -1,0 +1,43 @@
+# Python
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.coverage
+*.egg-info
+dist
+build
+
+# Virtual environments
+venv/
+.env/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Output
+output/
+*.pdf
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Installer scripts
+build-installer.bat
+build.bat
+installer.iss

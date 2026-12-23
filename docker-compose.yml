@@ -1,0 +1,26 @@
+services:
+  agenda-generator:
+    build: .
+    container_name: agenda-generator
+    # CLI tool - run and exit
+    volumes:
+      - ./config:/app/config:ro
+      - ./templates:/app/templates:ro
+      - ./output:/app/output
+      - ./dates_engine.py:/app/dates_engine.py:ro
+      - ./generate_test_template.py:/app/generate_test_template.py:ro
+      - ./gui.py:/app/gui.py:ro
+      - ./main.py:/app/main.py:ro
+      - ./pdf_overlay.py:/app/pdf_overlay.py:ro
+    # Run with: docker compose run --rm agenda-generator python main.py
+
+  agenda-generator-dev:
+    build: .
+    container_name: agenda-generator-dev
+    profiles:
+      - dev
+    volumes:
+      - .:/app
+    command: tail -f /dev/null
+    # Then: docker compose exec agenda-generator-dev python main.py
+    # Or: docker compose exec agenda-generator-dev pytest
